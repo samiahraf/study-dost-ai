@@ -1,10 +1,10 @@
-# Study Dost AI — Frontend (Static Site)
+# Study Dost AI frontend (static site)
 
 > By **Sami Ahraf Nirob**
 
-Pure HTML / CSS / JS. No build step. Drop these files onto any static host
-(Netlify, Vercel, GitHub Pages, your cPanel, an S3 bucket, or `public_html`
-on shared hosting) and you're done.
+Plain HTML, CSS and JS, with no build step. The files can go on any static
+host: Netlify, Vercel, GitHub Pages, cPanel, an S3 bucket, or `public_html`
+on shared hosting.
 
 ## Files
 
@@ -52,15 +52,15 @@ to wherever your site lives, e.g. `https://yourdomain.com/clarity/`.
 
 ### Embed inside an existing site
 
-You have three good options:
+There are three ways to do it:
 
-1. **Standalone subpath**: drop the folder into `/clarity/` and link to it
-   from your nav. Cleanest option.
-2. **`<iframe>`**: embed the page anywhere with:
+1. Standalone subpath: drop the folder into `/clarity/` and link to it
+   from your nav. This is the simplest of the three.
+2. `<iframe>`: embed the page anywhere with:
    ```html
    <iframe src="/clarity/index.html" style="width:100%;height:100vh;border:0"></iframe>
    ```
-3. **Inline**: copy the contents of `<body>`, `styles.css`, and `app.js`
+3. Inline: copy the contents of `<body>`, `styles.css`, and `app.js`
    into your existing page. The CSS is namespaced under `.cc-` classes so
    it won't clash with your site styles.
 
@@ -78,36 +78,36 @@ See `backend/README.md` for a Caddy snippet.
 
 ### Core
 - Three styled explanation cards (step-by-step, analogy, visual cue)
-- 🔄 **Explain Even Simpler** — re-explains like you're 10
-- 🎯 **Practice Problem** — Easy / Medium / Hard, with attempt textbox + reveal answer
-- 🧒 Encouraging feedback after each explanation
+- Explain Even Simpler: re-explains the concept as if you were 10
+- Practice Problem: Easy, Medium or Hard, with an attempt box and a reveal-answer button
+- Encouraging feedback after each explanation
 
 ### Rich content rendering
-- **Markdown**: bold, italic, lists, code fences
-- **LaTeX math** via KaTeX (`$x^2$` inline, `$$\\frac{a}{b}$$` display)
-- **Code highlighting** for CS questions via highlight.js
-- All loaded from CDN — no build step
+- Markdown: bold, italic, lists, code fences
+- LaTeX maths via KaTeX (`$x^2$` inline, `$$\\frac{a}{b}$$` display)
+- Code highlighting for CS questions via highlight.js
+- All of it loads from a CDN, so there is still no build step
 
-### Gamification
-- ⚡ **XP & Levels** — earn XP for asking, simplifying, practicing, favoriting
-- 🔥 **Daily Streak** counter
-- 🏅 **10 Badges** to unlock (First Question, Centurion, Polymath, Legendary, …)
-- 🎉 **Confetti** on level-ups, badge unlocks, and correct practice
-- 🤖 **Animated mascot** 🧠 that reacts (idle / thinking / celebrate)
-- 🍞 **Achievement toasts** sliding in from the corner
-- � Stats panel: level, XP bar, streak, total concepts, practice count
+### XP, badges and the mascot
+- XP and levels, earned for asking, simplifying, practising and favouriting
+- A daily streak counter
+- 10 badges (First Question, Centurion, Polymath, Legendary, and so on)
+- Confetti on level-ups, new badges and correct practice answers
+- An animated mascot that reacts: idle, thinking, celebrating
+- Achievement toasts that slide in from the corner
+- A stats panel: level, XP bar, streak, total concepts, practice count
 
-### Fun & accessibility
-- 🎨 **5 themes**: Midnight · Galaxy · Sunset · Forest · Daylight (one-click switch)
-- 🔊 **Text-to-speech** play button on every card
-- � **Voice input** via Web Speech API (where supported)
-- 🎲 **Surprise me** button + suggestion chips with random STEM questions
-- ⭐ **Favorites** tab — star explanations to keep forever
-- 📋 Copy-to-clipboard on each card
+### Accessibility and extras
+- 5 themes (Midnight, Galaxy, Sunset, Forest, Daylight), switched with one click
+- A text-to-speech play button on every card
+- Voice input via the Web Speech API, where the browser supports it
+- A Surprise me button and suggestion chips with random STEM questions
+- A Favorites tab: star an explanation to keep it
+- Copy to clipboard on each card
 
 ### Quality of life
 - Session history persisted in `localStorage`
-- Card entrance animations & rotating fun-fact loading state
+- Card entrance animations and a rotating fun-fact loading state
 - Responsive: hamburger menu on mobile
 - `Ctrl/Cmd+Enter` to submit, `Esc` to close sidebar
 - Honors `prefers-reduced-motion`
