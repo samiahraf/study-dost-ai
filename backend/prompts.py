@@ -18,9 +18,7 @@ SYSTEM_TUTOR = (
 )
 
 
-# ---------------------------------------------------------------------------
 # Country context blocks (injected into the user prompt)
-# ---------------------------------------------------------------------------
 
 def _country_context(country: str) -> str:
     """Curriculum / cultural context for explanations and the simpler mode."""
@@ -122,9 +120,7 @@ For Computer Science, the code should be Python (CBSE Class 11-12 standard).
     return ""
 
 
-# ---------------------------------------------------------------------------
 # Prompt builders
-# ---------------------------------------------------------------------------
 
 def triple_explanation_prompt(concept: str, subject: str, country: str = "Default") -> str:
     return f"""A high school student studying {subject} asks:

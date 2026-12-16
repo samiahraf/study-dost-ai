@@ -45,7 +45,7 @@ VALID_COUNTRIES = {"Default", "Bangladesh", "India"}
 
 app = FastAPI(
     title="Study Dost AI",
-    description="AI-powered STEM tutor backend by Sami Ahraf Nirob. Powered by Featherless.ai.",
+    description="Backend for Study Dost AI, by Sami Ahraf Nirob. Uses Featherless.ai.",
     version="1.0.0",
     contact={"name": "Sami Ahraf Nirob"},
 )
@@ -59,14 +59,12 @@ app.add_middleware(
 )
 
 
-# ---------------------------------------------------------------------------
 # Auth middleware (optional)
-# ---------------------------------------------------------------------------
 
 @app.middleware("http")
 async def api_key_guard(request: Request, call_next):
     # Skip auth on CORS preflight (browsers cannot include custom headers
-    # like X-API-Key on the OPTIONS request) — otherwise the preflight would
+    # like X-API-Key on the OPTIONS request); otherwise the preflight would
     # 401 and the real request would be blocked client-side.
     if (
         APP_API_KEY
@@ -79,9 +77,7 @@ async def api_key_guard(request: Request, call_next):
     return await call_next(request)
 
 
-# ---------------------------------------------------------------------------
 # Models
-# ---------------------------------------------------------------------------
 
 class ExplainBody(BaseModel):
     concept: str = Field(..., min_length=1, max_length=2000)
@@ -106,18 +102,14 @@ class PracticeBody(ExplainBody):
     difficulty: Literal["Easy", "Medium", "Hard"] = "Medium"
 
 
-# ---------------------------------------------------------------------------
 # Error handler
-# ---------------------------------------------------------------------------
 
 @app.exception_handler(ConceptClarityError)
 async def cc_error_handler(_: Request, exc: ConceptClarityError):
     return JSONResponse({"error": str(exc)}, status_code=exc.status_code)
 
 
-# ---------------------------------------------------------------------------
 # Routes
-# ---------------------------------------------------------------------------
 
 @app.get("/healthz")
 def healthz():
@@ -153,9 +145,7 @@ def practice(body: PracticeBody):
     return data
 
 
-# ---------------------------------------------------------------------------
 # Local dev entrypoint:  python main.py
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     import uvicorn

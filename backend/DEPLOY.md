@@ -1,4 +1,4 @@
-# 🖥️ RDP deploy guide — Study Dost AI backend
+# RDP deploy guide: Study Dost AI backend
 
 > By **Sami Ahraf Nirob**
 
@@ -20,7 +20,7 @@ rdp/
 
 ---
 
-## 🚀 First-time setup (~2 minutes)
+## First-time setup (about 2 minutes)
 
 ### 1. Install Python 3.10+
 
@@ -53,7 +53,7 @@ HOST=0.0.0.0
 PORT=8000
 ```
 
-⚠️ **Lock CORS in production.** Change `ALLOWED_ORIGINS` to your actual domain
+**Lock CORS in production.** Change `ALLOWED_ORIGINS` to your actual domain
 once the frontend is live. Use `*` only while testing.
 
 ### 4. Launch the server
@@ -74,12 +74,12 @@ Should return `{"ok":true,"service":"study-dost-ai"}`.
 
 ---
 
-## 🌐 Make it reachable from the internet (HTTPS)
+## Make it reachable from the internet (HTTPS)
 
 The frontend on InfinityFree uses HTTPS, so **the backend must too** or the
 browser will block every request.
 
-### Option A — Cloudflare Tunnel (FREE, easiest, no port-forwarding)
+### Option A: Cloudflare Tunnel (free, no port-forwarding)
 
 Install on the RDP:
 
@@ -96,7 +96,7 @@ cloudflared tunnel --url http://localhost:8000
 It prints something like `https://amber-mountain-9842.trycloudflare.com` —
 paste that into `infinityfree/config.js` as `API_BASE`.
 
-For a **stable URL** with your own subdomain, see
+For a stable URL with your own subdomain, see
 <https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/>:
 
 ```powershell
@@ -108,7 +108,7 @@ cloudflared tunnel run study-dost
 
 Then put `https://api.samiahrafnirob.com` in `config.js`.
 
-### Option B — Caddy reverse proxy (your domain → RDP)
+### Option B: Caddy reverse proxy (your domain to the RDP)
 
 If you have a domain pointed at the RDP's public IP and ports 80/443 open in
 the Windows firewall:
@@ -122,19 +122,19 @@ the Windows firewall:
    }
    ```
 
-3. Run `caddy run` — it auto-fetches a Let's Encrypt cert.
+3. Run `caddy run`. It fetches a Let's Encrypt cert on its own.
 
-### Option C — ngrok (quick & dirty)
+### Option C: ngrok
 
 ```powershell
 ngrok http 8000
 ```
 
-Free tier gives a random URL per session. Fine for demos.
+The free tier gives a random URL per session, which is fine for a demo.
 
 ---
 
-## 🔁 Run as a Windows service (auto-start with NSSM)
+## Run as a Windows service (auto-start with NSSM)
 
 So the backend keeps running after you log out of the RDP:
 
@@ -167,7 +167,7 @@ To remove later: `nssm remove StudyDostAI confirm`.
 
 ---
 
-## 🔐 Optional: gate the backend with a shared secret
+## Optional: gate the backend with a shared secret
 
 In `.env`:
 
@@ -186,7 +186,7 @@ request without it (401).
 
 ---
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 **`install.bat` says Python not on PATH**
 → Reinstall Python and tick "Add Python to PATH".
