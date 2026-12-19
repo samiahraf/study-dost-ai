@@ -1,13 +1,10 @@
-// Study Dost AI - frontend config (by Sami Ahraf Nirob)
-// Edit this file to point at your backend, then re-upload.
+// Study Dost AI frontend config.
+// Hosted at https://samiahrafnirob.com/study-dost
+// The backend must be reachable over HTTPS, otherwise the browser
+// blocks the request as mixed content.
 window.CC_CONFIG = {
-  // The base URL of your FastAPI backend running on the RDP.
-  // Examples:
-  //   "http://203.0.113.45:8000"            (raw IP, dev only)
-  //   "https://api.yourdomain.com"          (recommended, behind a reverse proxy)
-  API_BASE: "http://localhost:8000",
-
-  // Optional shared secret. Must match APP_API_KEY in the backend .env.
-  // Leave empty if the backend has APP_API_KEY unset.
+  API_BASE: "https://departments-assurance-screenshot-tuition.trycloudflare.com",
+  // Optional shared secret. If APP_API_KEY is set in the backend .env,
+  // paste the same value here. Leave empty otherwise.
   API_KEY: ""
 };
