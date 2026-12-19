@@ -542,21 +542,42 @@
   // ====================================================================
   // API
   // ====================================================================
+  const API_TIMEOUT_MS = 60000;
+
+  function friendlyApiError(status, serverMsg) {
+    if (status === 429 || status === 503)
+      return "The AI service is busy right now. Wait a few seconds and try again.";
+    if (status === 504)
+      return "The AI service took too long to answer. Try again.";
+    if (status === 401)
+      return "The app could not sign in to its server. Please tell the site owner.";
+    if (serverMsg && typeof serverMsg === "string") return serverMsg;
+    return `Something went wrong on the server (${status}). Try again.`;
+  }
+
   async function apiPost(path, body) {
     if (!API_BASE) throw new Error("API_BASE not configured. Edit config.js.");
     const headers = { "Content-Type": "application/json" };
     if (API_KEY) headers["X-API-Key"] = API_KEY;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
     let res;
     try {
-      res = await fetch(API_BASE + path, { method: "POST", headers, body: JSON.stringify(body) });
-    } catch {
-      throw new Error("Could not reach the server. Is the backend running?");
+      res = await fetch(API_BASE + path, {
+        method: "POST", headers, body: JSON.stringify(body), signal: controller.signal,
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError")
+        throw new Error("That took too long, so I stopped waiting. Check your connection and try again.");
+      throw new Error("Could not reach the server. Check your connection and try again.");
+    } finally {
+      clearTimeout(timer);
     }
     let data = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
-      const msg = (data && (data.error || data.detail)) || `Request failed (${res.status}).`;
-      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      const msg = data && (data.error || data.detail);
+      throw new Error(friendlyApiError(res.status, typeof msg === "string" ? msg : null));
     }
     return data;
   }
@@ -903,8 +924,19 @@
   // ====================================================================
   // UI helpers
   // ====================================================================
-  function showError(msg) {
-    els.errorBox.textContent = "😬 " + msg;
+  function showError(msg, retry) {
+    els.errorBox.textContent = "";
+    const text = document.createElement("span");
+    text.textContent = "😬 " + msg;
+    els.errorBox.appendChild(text);
+    if (typeof retry === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cc-error-retry";
+      btn.textContent = "Try again";
+      btn.addEventListener("click", () => { clearError(); retry(); });
+      els.errorBox.appendChild(btn);
+    }
     els.errorBox.hidden = false;
   }
   function clearError() { els.errorBox.hidden = true; els.errorBox.textContent = ""; }
@@ -927,7 +959,7 @@
   // Handlers
   // ====================================================================
   async function onAsk(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     clearError();
     const q = els.conceptInput.value.trim();
     if (!q) return;
@@ -975,7 +1007,7 @@
       renderStats();
       renderChips();
     } catch (err) {
-      showError(err.message || "Something went wrong.");
+      showError(err.message || "Something went wrong.", () => onAsk());
       Mascot.setState("idle");
     } finally {
       setLoading(false);
@@ -1004,7 +1036,7 @@
       // Scroll the simpler card into view.
       els.simplerCard.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-      showError(err.message || "Something went wrong.");
+      showError(err.message || "Something went wrong.", () => onSimpler());
     } finally {
       setLoading(false);
       setBusy(false);
@@ -1041,7 +1073,7 @@
       // Scroll the new practice card into view (it's at the bottom of the result).
       els.practiceCard.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-      showError(err.message || "Something went wrong.");
+      showError(err.message || "Something went wrong.", () => onPractice());
     } finally {
       setLoading(false);
       setBusy(false);
