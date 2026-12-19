@@ -660,6 +660,17 @@ kbd {
   margin-top: 0.8rem;
   font-size: 0.92rem;
 }
+.cc-error-retry {
+  margin-left: 10px;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cc-error-retry:hover { opacity: 0.8; }
 
 /* ===================== History ===================== */
 .cc-history {

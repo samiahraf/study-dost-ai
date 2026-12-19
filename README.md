@@ -70,9 +70,19 @@ I also learned that a feature I think is clever — like the pet mascot — matt
 
 - There are no user accounts yet, so everything is saved in your own browser. If you clear it, your history is gone.
 - There is no Bengali interface yet, even though a lot of the users I had in mind study in Bengali.
-- If the API is slow or a key runs out, the app still fails more awkwardly than I would like. I have backup keys in the config, but switching between them is not smooth yet.
+- If the API is slow, the page now stops waiting after a minute and offers a Try again button instead of hanging. If a key runs out, the backend switches to the backup keys in the config on its own.
 
 These are the things I would fix next, before adding anything new.
+
+## If something goes wrong
+
+If the page says the service is busy, the AI provider is rate-limiting requests or is down. Wait a few seconds and press Try again. Your question and history stay on the page, so you do not lose anything by retrying.
+
+If it says it took too long, the answer did not arrive within a minute. That is usually the connection, so check that first, then press Try again.
+
+Running it yourself, set `FEATHERLESS_API_KEY` in `backend/.env`. You can also set `FEATHERLESS_API_KEY_BACKUP` and `FEATHERLESS_API_KEY_BACKUP_2` if you have spare keys. The backend tries them in order when one is rejected or rate-limited, and each call times out after 30 seconds instead of hanging.
+
+The tests for this are in `backend/tests`. Run `python3 -m unittest discover -s backend/tests` and they cover the key fallover and the timeout behaviour without needing a real API key.
 
 ## License
 

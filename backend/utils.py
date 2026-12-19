@@ -27,6 +27,7 @@ from prompts import (
 FEATHERLESS_BASE_URL = "https://api.featherless.ai/v1"
 MODEL_NAME = "deepseek-ai/DeepSeek-V3-0324"
 MAX_RETRIES = 2
+REQUEST_TIMEOUT_SECONDS = 30
 RETRY_BACKOFF_SECONDS = 1.5
 
 
@@ -80,7 +81,13 @@ def _get_clients() -> list[OpenAI]:
             "FEATHERLESS_API_KEY is not set on the server.",
             status_code=500,
         )
-    _clients = [OpenAI(api_key=k, base_url=FEATHERLESS_BASE_URL) for k in keys]
+    # Own retry/fallover below, so disable the SDK retry and bound each call:
+    # a slow upstream must fail over instead of hanging the request.
+    _clients = [
+        OpenAI(api_key=k, base_url=FEATHERLESS_BASE_URL,
+               timeout=REQUEST_TIMEOUT_SECONDS, max_retries=0)
+        for k in keys
+    ]
     return _clients
 
 
@@ -93,7 +100,7 @@ def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: 
     for key_idx, client in enumerate(clients):
         if key_idx in _dead_keys:
             continue
-        is_last_key = key_idx == len(clients) - 1
+        is_last_key = all(i in _dead_keys for i in range(key_idx + 1, len(clients)))
 
         for attempt in range(MAX_RETRIES + 1):
             try:
@@ -170,8 +177,10 @@ def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: 
             "All Featherless API keys failed authentication. Check your .env.",
             status_code=500,
         ) from last_err
+    # Do not echo the raw upstream error to students; it can contain
+    # request details and never helps them decide what to do next.
     raise ConceptClarityError(
-        f"The service is busy right now. Please try again in a moment. ({last_err})",
+        "The service is busy right now. Please try again in a moment.",
         status_code=503,
     )
 
