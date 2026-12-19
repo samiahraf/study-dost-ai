@@ -7,6 +7,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -35,7 +36,10 @@ class FakeCompletions:
         self.client = client
 
     def create(self, **kwargs):
+        self.client.calls.append(kwargs)
         outcome = self.client.outcomes.pop(0)
+        if callable(outcome):
+            outcome = outcome(kwargs)
         if isinstance(outcome, Exception):
             raise outcome
         msg = types.SimpleNamespace(content=outcome)
@@ -49,6 +53,7 @@ class FakeOpenAI:
         self.api_key = api_key
         self.timeout = timeout
         self.max_retries = max_retries
+        self.calls = []
         self.outcomes = []
         self.chat = types.SimpleNamespace(completions=FakeCompletions(self))
         FakeOpenAI.instances.append(self)
@@ -126,6 +131,45 @@ class ChatErrorHandlingTest(unittest.TestCase):
         with self.assertRaises(utils.ConceptClarityError) as caught:
             utils._chat([])
         self.assertEqual(caught.exception.status_code, 504)
+
+    @staticmethod
+    def _slow_timeout(clock):
+        def outcome(kwargs):
+            clock[0] += kwargs.get("timeout", utils.REQUEST_TIMEOUT_SECONDS)
+            return APITimeoutError()
+        return outcome
+
+    def test_slow_primary_falls_over_to_backup_within_page_timeout(self):
+        first, second = self.clients()
+        now = [0.0]
+        utils.RETRY_BACKOFF_SECONDS = 1.5
+        first.outcomes = [self._slow_timeout(now)] * 3
+        second.outcomes = ["answer from backup"]
+        with mock.patch.object(utils.time, "monotonic", new=lambda: now[0]), \
+                mock.patch.object(utils.time, "sleep", new=lambda s: now.__setitem__(0, now[0] + s)):
+            answer = utils._chat([])
+        self.assertEqual(answer, "answer from backup")
+        self.assertLess(now[0], 60)
+        self.assertLessEqual(now[0], utils.TOTAL_RETRY_BUDGET_SECONDS + 1e-6)
+        self.assertEqual(len(first.calls), 1)
+
+    def test_all_slow_keys_fit_total_budget(self):
+        os.environ["FEATHERLESS_API_KEYS"] = "key-three"
+        first, second, third = self.clients()
+        now = [0.0]
+        utils.RETRY_BACKOFF_SECONDS = 1.5
+        for client in (first, second, third):
+            client.outcomes = [self._slow_timeout(now)] * 3
+        with mock.patch.object(utils.time, "monotonic", new=lambda: now[0]), \
+                mock.patch.object(utils.time, "sleep", new=lambda s: now.__setitem__(0, now[0] + s)):
+            with self.assertRaises(utils.ConceptClarityError) as caught:
+                utils._chat([])
+        self.assertEqual(caught.exception.status_code, 504)
+        self.assertLessEqual(now[0], utils.TOTAL_RETRY_BUDGET_SECONDS + 1e-6)
+        self.assertLess(now[0], 60)
+        self.assertEqual(len(first.calls), 1)
+        self.assertEqual(len(second.calls), 1)
+        self.assertEqual(len(third.calls), 1)
 
 
 if __name__ == "__main__":

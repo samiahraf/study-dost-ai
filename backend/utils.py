@@ -29,6 +29,9 @@ MODEL_NAME = "deepseek-ai/DeepSeek-V3-0324"
 MAX_RETRIES = 2
 REQUEST_TIMEOUT_SECONDS = 30
 RETRY_BACKOFF_SECONDS = 1.5
+# Stay below the frontend's 60-second request timeout so a slow key falls
+# over to a backup while the page is still waiting.
+TOTAL_RETRY_BUDGET_SECONDS = 55
 
 
 class ConceptClarityError(Exception):
@@ -91,24 +94,43 @@ def _get_clients() -> list[OpenAI]:
     return _clients
 
 
+def _sleep_retry_backoff(attempt: int, deadline: float) -> None:
+    remaining = deadline - time.monotonic()
+    delay = RETRY_BACKOFF_SECONDS * (attempt + 1)
+    if remaining > 0 and delay > 0:
+        time.sleep(min(delay, remaining))
+
+
 def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: int = 1200) -> str:
     clients = _get_clients()
     last_err: Exception | None = None
+    live_key_indices = [i for i in range(len(clients)) if i not in _dead_keys]
+    budget_deadline = time.monotonic() + TOTAL_RETRY_BUDGET_SECONDS
 
-    # Iterate through keys; for each key do MAX_RETRIES attempts on transient errors.
-    # Switch to next key on auth (401) / payment (402) / hard rate-limit (429) errors.
-    for key_idx, client in enumerate(clients):
-        if key_idx in _dead_keys:
-            continue
-        is_last_key = all(i in _dead_keys for i in range(key_idx + 1, len(clients)))
+    # Iterate through keys; each live key gets a share of the total budget so a
+    # slow upstream falls over to the next key before the page's 60s timeout.
+    # Within a key, retry transient errors while its share remains.
+    for position, key_idx in enumerate(live_key_indices):
+        client = clients[key_idx]
+        remaining_keys = len(live_key_indices) - position
+        now = time.monotonic()
+        remaining_total = budget_deadline - now
+        if remaining_total <= 0:
+            break
+        key_deadline = min(budget_deadline, now + remaining_total / remaining_keys)
+        is_last_key = position == len(live_key_indices) - 1
 
         for attempt in range(MAX_RETRIES + 1):
+            remaining = key_deadline - time.monotonic()
+            if remaining <= 0:
+                break
             try:
                 response = client.chat.completions.create(
                     model=MODEL_NAME,
                     messages=messages,
                     temperature=temperature,
                     max_tokens=max_tokens,
+                    timeout=min(REQUEST_TIMEOUT_SECONDS, remaining),
                 )
                 content = response.choices[0].message.content
                 if not content:
@@ -127,7 +149,7 @@ def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: 
                 # Transient: retry same key
                 if status == 503 and attempt < MAX_RETRIES:
                     last_err = e
-                    time.sleep(RETRY_BACKOFF_SECONDS * (attempt + 1))
+                    _sleep_retry_backoff(attempt, key_deadline)
                     continue
                 # Per-key failures -> fall over to next key
                 if status in (401, 402, 429):
@@ -150,11 +172,10 @@ def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: 
                 break
 
             except (APIConnectionError, APITimeoutError) as e:
-                if attempt < MAX_RETRIES:
-                    last_err = e
-                    time.sleep(RETRY_BACKOFF_SECONDS * (attempt + 1))
-                    continue
                 last_err = e
+                if attempt < MAX_RETRIES:
+                    _sleep_retry_backoff(attempt, key_deadline)
+                    continue
                 if is_last_key:
                     raise ConceptClarityError(
                         "Could not reach the AI service.",
@@ -176,6 +197,11 @@ def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: 
         raise ConceptClarityError(
             "All Featherless API keys failed authentication. Check your .env.",
             status_code=500,
+        ) from last_err
+    if isinstance(last_err, (APIConnectionError, APITimeoutError)):
+        raise ConceptClarityError(
+            "Could not reach the AI service.",
+            status_code=504,
         ) from last_err
     # Do not echo the raw upstream error to students; it can contain
     # request details and never helps them decide what to do next.
