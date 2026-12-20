@@ -80,7 +80,7 @@ If the page says the service is busy, the AI provider is rate-limiting requests 
 
 If it says it took too long, the answer did not arrive within a minute. That is usually the connection, so check that first, then press Try again.
 
-Running it yourself, set `FEATHERLESS_API_KEY` in `backend/.env`. You can also set `FEATHERLESS_API_KEY_BACKUP` and `FEATHERLESS_API_KEY_BACKUP_2` if you have spare keys. The backend tries them in order when one is rejected or rate-limited, and each call times out after 30 seconds instead of hanging.
+Running it yourself, set `FEATHERLESS_API_KEY` in `backend/.env`. You can also set `FEATHERLESS_API_KEY_BACKUP` and `FEATHERLESS_API_KEY_BACKUP_2` if you have spare keys. If one key is rejected, rate-limited or just too slow, the backend moves on to the next one instead of retrying it. The whole chain gives up within 45 seconds, so it answers before the page stops waiting at a minute.
 
 The tests for this are in `backend/tests`. Run `python3 -m unittest discover -s backend/tests` and they cover the key fallover and the timeout behaviour without needing a real API key.
 

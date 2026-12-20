@@ -119,6 +119,45 @@ class ChatErrorHandlingTest(unittest.TestCase):
         self.assertEqual(caught.exception.status_code, 503)
         self.assertNotIn("upstream", str(caught.exception))
 
+    def test_slow_key_falls_over_without_retrying_it_first(self):
+        # Issue #6: retrying a timed-out key can outlast the page's
+        # 60-second wait, so the backup key gets its turn straight away.
+        first, second = self.clients()
+        first.outcomes = [APITimeoutError()] * 3
+        second.outcomes = ["answer from backup"]
+        self.assertEqual(utils._chat([]), "answer from backup")
+        self.assertEqual(len(first.outcomes), 2)  # tried once, not 3 times
+
+    def test_total_budget_stops_the_chain_inside_the_page_timeout(self):
+        # Each attempt burns 20 seconds of budget; with a 45-second
+        # budget the chain must stop instead of starting a 4th attempt.
+        first, second = self.clients()
+        first.outcomes = [APIStatusError(503)] * 3
+        second.outcomes = [APIStatusError(503)] * 3
+        clock = [0.0]
+        real_create = FakeCompletions.create
+
+        def slow_create(self_, **kwargs):
+            clock[0] += 20
+            return real_create(self_, **kwargs)
+
+        FakeCompletions.create = slow_create
+        real_monotonic = utils.time.monotonic
+        utils.time.monotonic = lambda: clock[0]
+        try:
+            with self.assertRaises(utils.ConceptClarityError) as caught:
+                utils._chat([])
+        finally:
+            FakeCompletions.create = real_create
+            utils.time.monotonic = real_monotonic
+        self.assertEqual(caught.exception.status_code, 503)
+        tried = 6 - len(first.outcomes) - len(second.outcomes)
+        self.assertLessEqual(tried * 20, utils.TOTAL_BUDGET_SECONDS + 20)
+        self.assertLess(tried, 6)
+
+    def test_budget_is_inside_the_sixty_second_page_timeout(self):
+        self.assertLess(utils.TOTAL_BUDGET_SECONDS, 60)
+
     def test_timeout_on_last_key_is_a_504_not_a_hang(self):
         first, second = self.clients()
         first.outcomes = [AuthenticationError()]
