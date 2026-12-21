@@ -32,7 +32,22 @@ RETRY_BACKOFF_SECONDS = 1.5
 # The page stops waiting after 60 seconds, so the whole backend attempt
 # chain (every key, every retry, every backoff) must finish inside that.
 # 45 seconds leaves room for the response to travel back to the page.
+# Set RETRY_BUDGET_SECONDS in backend/.env to move the budget with the
+# page timeout; anything missing, unreadable or not positive falls back
+# to the 45-second default instead of breaking requests.
 TOTAL_BUDGET_SECONDS = 45
+RETRY_BUDGET_ENV_VAR = "RETRY_BUDGET_SECONDS"
+
+
+def _total_budget_seconds() -> float:
+    raw = os.getenv(RETRY_BUDGET_ENV_VAR, "").strip()
+    if not raw:
+        return TOTAL_BUDGET_SECONDS
+    try:
+        value = float(raw)
+    except ValueError:
+        return TOTAL_BUDGET_SECONDS
+    return value if value > 0 else TOTAL_BUDGET_SECONDS
 # Do not start an attempt that cannot plausibly finish.
 MIN_ATTEMPT_SECONDS = 5
 
@@ -100,7 +115,7 @@ def _get_clients() -> list[OpenAI]:
 def _chat(messages: list[dict[str, str]], temperature: float = 0.7, max_tokens: int = 1200) -> str:
     clients = _get_clients()
     last_err: Exception | None = None
-    deadline = time.monotonic() + TOTAL_BUDGET_SECONDS
+    deadline = time.monotonic() + _total_budget_seconds()
 
     def remaining() -> float:
         return deadline - time.monotonic()

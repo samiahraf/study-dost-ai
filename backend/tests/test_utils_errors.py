@@ -86,6 +86,7 @@ class ChatErrorHandlingTest(unittest.TestCase):
         os.environ["FEATHERLESS_API_KEY_BACKUP"] = "key-two"
         os.environ.pop("FEATHERLESS_API_KEY_BACKUP_2", None)
         os.environ.pop("FEATHERLESS_API_KEYS", None)
+        os.environ.pop("RETRY_BUDGET_SECONDS", None)
 
     def clients(self):
         return utils._get_clients()
@@ -157,6 +158,19 @@ class ChatErrorHandlingTest(unittest.TestCase):
 
     def test_budget_is_inside_the_sixty_second_page_timeout(self):
         self.assertLess(utils.TOTAL_BUDGET_SECONDS, 60)
+        self.assertLess(utils._total_budget_seconds(), 60)
+
+    def test_retry_budget_defaults_to_45_seconds(self):
+        self.assertEqual(utils._total_budget_seconds(), 45)
+
+    def test_retry_budget_can_be_set_from_the_environment(self):
+        os.environ["RETRY_BUDGET_SECONDS"] = "30"
+        self.assertEqual(utils._total_budget_seconds(), 30)
+
+    def test_unreadable_retry_budget_falls_back_to_the_default(self):
+        for raw in ("soon", "0", "-5", ""):
+            os.environ["RETRY_BUDGET_SECONDS"] = raw
+            self.assertEqual(utils._total_budget_seconds(), 45, raw)
 
     def test_timeout_on_last_key_is_a_504_not_a_hang(self):
         first, second = self.clients()
