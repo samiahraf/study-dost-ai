@@ -168,7 +168,7 @@ class ChatErrorHandlingTest(unittest.TestCase):
         self.assertEqual(utils._total_budget_seconds(), 30)
 
     def test_unreadable_retry_budget_falls_back_to_the_default(self):
-        for raw in ("soon", "0", "-5", ""):
+        for raw in ("soon", "0", "-5", "", "inf", "-inf", "nan", "Infinity"):
             os.environ["RETRY_BUDGET_SECONDS"] = raw
             self.assertEqual(utils._total_budget_seconds(), 45, raw)
 

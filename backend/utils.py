@@ -9,6 +9,7 @@ Provides retry-on-503, JSON parsing, and three high-level operations:
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -33,7 +34,8 @@ RETRY_BACKOFF_SECONDS = 1.5
 # chain (every key, every retry, every backoff) must finish inside that.
 # 45 seconds leaves room for the response to travel back to the page.
 # Set RETRY_BUDGET_SECONDS in backend/.env to move the budget with the
-# page timeout; anything missing, unreadable or not positive falls back
+# page timeout; anything missing, unreadable, not positive or not
+# finite (inf/nan) falls back
 # to the 45-second default instead of breaking requests.
 TOTAL_BUDGET_SECONDS = 45
 RETRY_BUDGET_ENV_VAR = "RETRY_BUDGET_SECONDS"
@@ -47,7 +49,7 @@ def _total_budget_seconds() -> float:
         value = float(raw)
     except ValueError:
         return TOTAL_BUDGET_SECONDS
-    return value if value > 0 else TOTAL_BUDGET_SECONDS
+    return value if math.isfinite(value) and value > 0 else TOTAL_BUDGET_SECONDS
 # Do not start an attempt that cannot plausibly finish.
 MIN_ATTEMPT_SECONDS = 5
 
