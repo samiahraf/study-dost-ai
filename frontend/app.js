@@ -208,12 +208,26 @@
   // ====================================================================
   // API
   // ====================================================================
+  // The backend gives up within its retry budget (45 seconds by
+  // default); the page waits a little longer, then stops instead of
+  // hanging forever on a stalled connection.
+  var API_TIMEOUT_MS = 60000;
+
   function apiPost(path, body) {
     if (!API_BASE) return Promise.reject(new Error("API_BASE not configured. Edit config.js."));
     var headers = { "Content-Type": "application/json" };
     if (API_KEY) headers["X-API-Key"] = API_KEY;
-    return fetch(API_BASE + path, { method: "POST", headers: headers, body: JSON.stringify(body) })
-      .catch(function () { throw new Error("Could not connect. Please try again."); })
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, API_TIMEOUT_MS) : null;
+    var options = { method: "POST", headers: headers, body: JSON.stringify(body) };
+    if (controller) options.signal = controller.signal;
+    return fetch(API_BASE + path, options)
+      .catch(function (err) {
+        if (err && err.name === "AbortError") {
+          throw new Error("That took too long, so I stopped waiting. Please try again.");
+        }
+        throw new Error("Could not connect. Please try again.");
+      })
       .then(function (res) {
         return res.json().catch(function () { return null; }).then(function (data) {
           if (!res.ok) {
@@ -222,7 +236,9 @@
           }
           return data;
         });
-      });
+      })
+      .then(function (data) { if (timer) clearTimeout(timer); return data; },
+            function (err) { if (timer) clearTimeout(timer); throw err; });
   }
 
   // ====================================================================
