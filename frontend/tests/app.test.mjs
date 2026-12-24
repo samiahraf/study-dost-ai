@@ -25,3 +25,40 @@ test("the timer is cleared once the request settles", () => {
 test("app.js still parses", () => {
   assert.doesNotThrow(() => new Function(app));
 });
+
+// Behavioural checks: lift apiPost out of app.js and run it with a
+// stubbed fetch, so the timeout paths are exercised, not just grepped.
+function loadApiPost(fetchStub) {
+  const start = app.indexOf("var API_TIMEOUT_MS");
+  const end = app.indexOf("// State", start);
+  assert.ok(start >= 0 && end > start, "apiPost block found");
+  const block = app.slice(start, end).replace(/\/\/ =+\s*$/, "");
+  const factory = new Function(
+    "API_BASE", "API_KEY", "fetch",
+    block + "\nreturn apiPost;"
+  );
+  return factory("https://api.example", "", fetchStub);
+}
+
+const abortError = () => Object.assign(new Error("aborted"), { name: "AbortError" });
+
+test("a timeout while the answer is still arriving still says it took too long", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: true, status: 200,
+    json: async () => { throw abortError(); },
+  }));
+  await assert.rejects(apiPost("/api/explain", {}), /That took too long/);
+});
+
+test("a timeout before any answer says it took too long", async () => {
+  const apiPost = loadApiPost(async () => { throw abortError(); });
+  await assert.rejects(apiPost("/api/explain", {}), /That took too long/);
+});
+
+test("an unreadable answer body is still treated as empty, not a timeout", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: true, status: 200,
+    json: async () => { throw new SyntaxError("not json"); },
+  }));
+  assert.equal(await apiPost("/api/explain", {}), null);
+});
