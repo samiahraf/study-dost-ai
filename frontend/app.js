@@ -229,7 +229,14 @@
         throw new Error("Could not connect. Please try again.");
       })
       .then(function (res) {
-        return res.json().catch(function () { return null; }).then(function (data) {
+        return res.json().catch(function (err) {
+          // The timeout can also fire while the answer is still
+          // arriving; that is still a timeout, not an empty answer.
+          if (err && err.name === "AbortError") {
+            throw new Error("That took too long, so I stopped waiting. Please try again.");
+          }
+          return null;
+        }).then(function (data) {
           if (!res.ok) {
             var msg = (data && (data.error || data.detail)) || "Request failed (" + res.status + ").";
             throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
