@@ -78,11 +78,11 @@ These are the things I would fix next, before adding anything new.
 
 If the page says the service is busy, the AI provider is rate-limiting requests or is down. Wait a few seconds and press Try again. Your question and history stay on the page, so you do not lose anything by retrying.
 
-If it says it took too long, the answer did not arrive within a minute. That is usually the connection, so check that first, then press Try again.
+If it says it took too long, the answer did not arrive within a minute. That also covers an answer that started arriving but never finished. That is usually the connection, so check that first, then press Try again.
 
 Running it yourself, set `FEATHERLESS_API_KEY` in `backend/.env`. You can also set `FEATHERLESS_API_KEY_BACKUP` and `FEATHERLESS_API_KEY_BACKUP_2` if you have spare keys. If one key is rejected, rate-limited or just too slow, the backend moves on to the next one instead of retrying it. The whole chain gives up within 45 seconds by default, so it answers before the page stops waiting at a minute. If you change how long the page waits, set `RETRY_BUDGET_SECONDS` in `backend/.env` to match (keep it under the page wait); a missing, unreadable, non-positive or non-finite value (such as `inf`) falls back to 45.
 
-The tests for this are in `backend/tests`. Run `python3 -m unittest discover -s backend/tests` and they cover the key fallover and the timeout behaviour without needing a real API key. The page-side wait has a small test of its own. Run `node --test frontend/tests/app.test.mjs` and it checks that the page stops waiting after a minute and asks you to try again.
+The tests for this are in `backend/tests`. Run `python3 -m unittest discover -s backend/tests` and they cover the key fallover and the timeout behaviour without needing a real API key. The page-side wait has a small test of its own. Run `node --test frontend/tests/app.test.mjs` and it checks that the page stops waiting after a minute, even if the answer had started arriving, and asks you to try again.
 
 ## License
 
