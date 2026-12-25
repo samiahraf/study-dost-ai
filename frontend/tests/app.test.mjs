@@ -62,3 +62,25 @@ test("an unreadable answer body is still treated as empty, not a timeout", async
   }));
   assert.equal(await apiPost("/api/explain", {}), null);
 });
+
+test("a validation failure shows the problems, not raw JSON", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: false, status: 422,
+    json: async () => ({ detail: [
+      { loc: ["body", "question"], msg: "Question is too short." },
+      { loc: ["body", "mode"], msg: "Pick a mode first." },
+    ] }),
+  }));
+  await assert.rejects(apiPost("/api/explain", {}), (err) => {
+    assert.equal(err.message, "Question is too short. Pick a mode first.");
+    return true;
+  });
+});
+
+test("a validation failure with no readable problems still names the status", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: false, status: 422,
+    json: async () => ({ detail: [{ loc: ["body"] }] }),
+  }));
+  await assert.rejects(apiPost("/api/explain", {}), /Request failed \(422\)\./);
+});

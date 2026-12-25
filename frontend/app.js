@@ -239,6 +239,14 @@
         }).then(function (data) {
           if (!res.ok) {
             var msg = (data && (data.error || data.detail)) || "Request failed (" + res.status + ").";
+            // A validation failure comes back as a list of problems,
+            // not one message; show the problems, not raw JSON.
+            if (Array.isArray(msg)) {
+              var parts = msg.map(function (item) {
+                return item && typeof item.msg === "string" ? item.msg : "";
+              }).filter(Boolean);
+              msg = parts.length ? parts.join(" ") : "Request failed (" + res.status + ").";
+            }
             throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
           }
           return data;
