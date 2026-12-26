@@ -106,3 +106,19 @@ test("plain-string and object problems can be mixed in one list", async () => {
     return true;
   });
 });
+
+test("duplicate validation problems are shown once", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: false, status: 422,
+    json: async () => ({ detail: [
+      "Question is too short.",
+      { msg: "Question is too short." },
+      "  Question is too short.  ",
+      "Pick a mode first.",
+    ] }),
+  }));
+  await assert.rejects(apiPost("/api/explain", {}), (err) => {
+    assert.equal(err.message, "Question is too short. Pick a mode first.");
+    return true;
+  });
+});

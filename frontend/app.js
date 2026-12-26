@@ -247,6 +247,9 @@
                 if (typeof item === "string") return item.trim();
                 return item && typeof item.msg === "string" ? item.msg : "";
               }).filter(Boolean);
+              parts = parts.filter(function (part, index) {
+                return parts.indexOf(part) === index;
+              });
               msg = parts.length ? parts.join(" ") : "Request failed (" + res.status + ").";
             }
             throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
