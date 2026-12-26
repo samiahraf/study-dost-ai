@@ -240,9 +240,11 @@
           if (!res.ok) {
             var msg = (data && (data.error || data.detail)) || "Request failed (" + res.status + ").";
             // A validation failure comes back as a list of problems,
-            // not one message; show the problems, not raw JSON.
+            // not one message; show the problems, not raw JSON. Each
+            // problem is either an object with a msg or a plain string.
             if (Array.isArray(msg)) {
               var parts = msg.map(function (item) {
+                if (typeof item === "string") return item.trim();
                 return item && typeof item.msg === "string" ? item.msg : "";
               }).filter(Boolean);
               msg = parts.length ? parts.join(" ") : "Request failed (" + res.status + ").";
