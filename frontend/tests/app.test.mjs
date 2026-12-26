@@ -84,3 +84,25 @@ test("a validation failure with no readable problems still names the status", as
   }));
   await assert.rejects(apiPost("/api/explain", {}), /Request failed \(422\)\./);
 });
+
+test("a validation failure sent as plain strings shows those strings", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: false, status: 422,
+    json: async () => ({ detail: ["Question is too short.", "  Pick a mode first.  ", ""] }),
+  }));
+  await assert.rejects(apiPost("/api/explain", {}), (err) => {
+    assert.equal(err.message, "Question is too short. Pick a mode first.");
+    return true;
+  });
+});
+
+test("plain-string and object problems can be mixed in one list", async () => {
+  const apiPost = loadApiPost(async () => ({
+    ok: false, status: 400,
+    json: async () => ({ error: ["Try a shorter question.", { msg: "Pick a mode first." }] }),
+  }));
+  await assert.rejects(apiPost("/api/explain", {}), (err) => {
+    assert.equal(err.message, "Try a shorter question. Pick a mode first.");
+    return true;
+  });
+});
